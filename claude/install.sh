@@ -11,7 +11,7 @@ FUNCTION_FILE="${HOME}/.local/share/claude-devtools/claude.sh"
 mkdir -p "$(dirname "$FUNCTION_FILE")"
 cat > "$FUNCTION_FILE" <<'EOF'
 claude() {
-  docker run --rm -it \
+  docker run --rm -it --name claude-code \
     -v "$(pwd):/app" \
     -w /app \
     -v claude-memory:/root/.claude \
