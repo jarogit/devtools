@@ -17,6 +17,7 @@ claude() {
     -v claude-memory:/root/.claude \
     -v ~/.claude/sessions:/root/.claude/sessions:ro \
     -v ~/.claude.json:/root/.claude.json \
+    -v /var/run/docker.sock:/var/run/docker.sock \
     claude-code "$@"
 }
 EOF
