@@ -23,6 +23,19 @@ RUN rm -rf /var/lib/apt/lists/*
 # Install Claude Code globally
 RUN npm install -g @anthropic-ai/claude-code
 
+# The CLI is installed into the (root-owned) global npm prefix and baked into the
+# image, while the container runs as a non-root host user from an ephemeral
+# `--rm` container. In-place auto-update therefore both fails (no write perms)
+# and would be discarded on exit. Updates come from rebuilding the image
+# (install.sh -> docker build -> npm install -g pulls the latest), so disable it.
+ENV DISABLE_AUTOUPDATER=1
+
+# The container is launched with `--user <host-uid>:<host-gid>` (see install.sh)
+# so files it writes are owned by the host user. That UID usually has no passwd
+# entry, so give it a fixed, world-writable HOME for config/caches/backups.
+ENV HOME=/home/claude
+RUN install -d -m 0777 /home/claude
+
 WORKDIR /app
 
 CMD ["claude"]
