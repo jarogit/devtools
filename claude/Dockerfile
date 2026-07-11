@@ -18,6 +18,13 @@ RUN install -m 0755 -d /etc/apt/keyrings \
        > /etc/apt/sources.list.d/docker.list \
     && apt-get update && apt-get install -y docker-ce-cli docker-compose-plugin
 
+# PHP 8.5 CLI via sury/php repository
+RUN curl -sSLo /etc/apt/keyrings/sury-php.gpg https://packages.sury.org/php/apt.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/sury-php.gpg] https://packages.sury.org/php/ bookworm main" \
+       > /etc/apt/sources.list.d/sury-php.list \
+    && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y php8.5-cli \
+    && ln -s /usr/bin/php8.5 /usr/local/bin/php85
+
 RUN rm -rf /var/lib/apt/lists/*
 
 # Install Claude Code globally
