@@ -9,20 +9,35 @@ STATE_DIR="$SCRIPT_DIR/var"
 mkdir -p "$STATE_DIR/claude"
 touch "$STATE_DIR/claude.json"
 
+# The container runs as the host user who INSTALLS and RUNS `claude`.
+# Files Claude writes into the mounted project are therefore owned by you on the host,
+# exactly as if you'd created them yourself.
+if [ "$(id -u)" -eq 0 ]; then
+  echo "WARNING: running install.sh as root — the state will be owned by root," >&2
+  echo "         and \`claude\` run by a normal user won't be able to write it." >&2
+  echo "         Run install.sh as the user who will run \`claude\`." >&2
+fi
+CLAUDE_UID="$(id -u)"
+CLAUDE_GID="$(id -g)"
+
 # One-time migration from the old named volume, only if the new dir is still empty
 if [ -z "$(ls -A "$STATE_DIR/claude")" ] && docker volume inspect claude-memory >/dev/null 2>&1; then
   echo "Migrating state from the claude-memory volume to $STATE_DIR/claude ..."
   docker run --rm -v claude-memory:/src -v "$STATE_DIR/claude:/dst" alpine sh -c 'cp -a /src/. /dst/'
 fi
 
-# The container now runs as $(id -u):$(id -g). State left by older root-based runs
-# is root-owned and unreadable/unwritable to that user (this is the EACCES on
-# settings.json). Heal it once via a throwaway ROOT container, because the host
-# user itself cannot chown files owned by root without sudo.
-if [ -n "$(find "$STATE_DIR/claude" ! -uid "$(id -u)" -print -quit 2>/dev/null)" ]; then
-  echo "Fixing ownership of $STATE_DIR/claude for uid $(id -u):$(id -g) ..."
-  docker run --rm -v "$STATE_DIR/claude:/state" claude-code \
-    chown -R "$(id -u):$(id -g)" /state
+# The container runs as $CLAUDE_UID:$CLAUDE_GID (the invoking user). State left by
+# earlier runs under a different uid (a previous fixed 1000, an old account, a
+# root run, ...) is owned by the wrong user and unreadable/unwritable to the
+# caller — Claude would then be forced to /login again and couldn't persist
+# config. Re-own it to match the current caller via a throwaway ROOT container,
+# because a non-root host user cannot chown files it doesn't own.
+if [ -n "$(find "$STATE_DIR/claude" ! -uid "$CLAUDE_UID" -print -quit 2>/dev/null)" ]; then
+  echo "Fixing ownership of $STATE_DIR/claude for uid $CLAUDE_UID:$CLAUDE_GID ..."
+  docker run --rm --user 0:0 -v "$STATE_DIR/claude:/state" claude-code \
+    chown -R "$CLAUDE_UID:$CLAUDE_GID" /state
+  docker run --rm --user 0:0 -v "$STATE_DIR/claude.json:/claude.json" claude-code \
+    chown "$CLAUDE_UID:$CLAUDE_GID" /claude.json
 fi
 
 # Write the shell function to a dedicated file (always overwritten on reinstall)
@@ -30,16 +45,21 @@ FUNCTION_FILE="${HOME}/.local/share/claude-devtools/claude.sh"
 mkdir -p "$(dirname "$FUNCTION_FILE")"
 cat > "$FUNCTION_FILE" <<EOF
 claude() {
-  # Run the container AS the host user so files it writes land as \$(id -u):\$(id -g)
-  # (not root) — no chown-after-write needed. UID/GID are resolved at call time,
-  # so this works whatever the host user's ids are.
+  # Run the container as the host user who invokes \`claude\`, resolved at RUNTIME
+  # (never hardcoded). Files Claude writes into your project are therefore owned
+  # by you on the host — no root-owned droppings, no chown dance. If your uid:gid
+  # ever changes, this picks up the new value automatically; only the persisted
+  # state (\$STATE_DIR) needs a reinstall to be re-owned.
+  local _uid _gid
+  _uid="\$(id -u)"
+  _gid="\$(id -g)"
   local _grp=""
   local _dgid
   _dgid="\$(getent group docker | cut -d: -f3)"
   # docker.sock is root:docker; a non-root user needs the docker gid to reach it.
   [ -n "\$_dgid" ] && _grp="--group-add \$_dgid"
   docker run --rm -it --name claude-code \\
-    --user "\$(id -u):\$(id -g)" \$_grp \\
+    --user "\$_uid:\$_gid" \$_grp \\
     -e HOME=/home/claude \\
     -v "\$(pwd):/app" \\
     -w /app \\
