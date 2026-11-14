@@ -61,6 +61,7 @@ claude() {
   docker run --rm -it --name claude-code \\
     --user "\$_uid:\$_gid" \$_grp \\
     -e HOME=/home/claude \\
+    -e TZ=Europe/Prague \\
     -v "\$(pwd):/app" \\
     -w /app \\
     -v "$STATE_DIR/claude:/home/claude/.claude" \\

@@ -1,13 +1,14 @@
 FROM node:22-slim
 
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     git \
     python3 \
     make \
     g++ \
     ca-certificates \
     curl \
-    gnupg
+    gnupg \
+    tzdata
 
 # Docker CLI + Compose plugin (client only, no daemon).
 # Docker-out-of-Docker: talks to the HOST daemon via the socket mounted at runtime.

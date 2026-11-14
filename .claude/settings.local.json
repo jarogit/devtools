@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//sys/devices/system/clocksource/clocksource0/**)",
+      "Bash(command -v chronyc)",
+      "Bash(chronyc tracking *)"
+    ]
+  }
+}
