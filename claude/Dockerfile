@@ -2,6 +2,7 @@ FROM node:22-slim
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     git \
+    subversion \
     python3 \
     make \
     g++ \
