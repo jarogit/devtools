@@ -1,0 +1,7 @@
+services:
+  chrome:
+    extra_hosts:
+      - my-project.local:host-gateway
+      - auth.my-project.local:host-gateway
+    volumes:
+      - ../../my-project.local/.docker/reverse-proxy/nginx-selfsigned.crt:/certs/my-project.crt:ro

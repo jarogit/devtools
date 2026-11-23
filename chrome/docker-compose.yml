@@ -1,0 +1,41 @@
+name: claude-chrome
+
+services:
+  chrome:
+    build: .
+    image: claude-chrome
+    container_name: claude-chrome
+    restart: unless-stopped
+    # Same uid as the claude-code container, or Claude Code rejects the shared
+    # socket dir.
+    user: "${CHROME_UID:-1000}:${CHROME_GID:-1000}"
+    shm_size: 1g
+    environment:
+      HOME: /home/chrome
+      # The native host names its socket dir after $USER; it must match the name
+      # Claude Code resolves (node for uid 1000).
+      USER: ${CHROME_USER:-node}
+      TZ: ${TZ:-Europe/Prague}
+      SCREEN_GEOMETRY: ${SCREEN_GEOMETRY:-1600x1000x24}
+      VNC_PASSWORD: ${VNC_PASSWORD:?set VNC_PASSWORD in .env}
+    ports:
+      - "${NOVNC_PORT:-6080}:6080"
+    volumes:
+      # Pre-create (mkdir -p var/home) so it is owned by you, not by root.
+      - type: bind
+        source: ./var/home
+        target: /home/chrome
+        bind:
+          create_host_path: false
+      # Created by claude/install.sh with mode 0700; never let docker create it
+      # root-owned.
+      - type: bind
+        source: ../claude/var/chrome-bridge
+        target: /tmp/claude-mcp-browser-bridge-node
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../claude/var/chrome-bridge
+        target: /tmp/claude-mcp-browser-bridge-default
+        bind:
+          create_host_path: false
