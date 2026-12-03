@@ -10,6 +10,8 @@ services:
     # socket dir.
     user: "${CHROME_UID:-1000}:${CHROME_GID:-1000}"
     shm_size: 1g
+    # the bridge sockets are named after the native host's pid, claude-code runs with --pid=host too
+    pid: host
     environment:
       HOME: /home/chrome
       # The native host names its socket dir after $USER; it must match the name
@@ -17,9 +19,9 @@ services:
       USER: ${CHROME_USER:-node}
       TZ: ${TZ:-Europe/Prague}
       SCREEN_GEOMETRY: ${SCREEN_GEOMETRY:-1600x1000x24}
-      VNC_PASSWORD: ${VNC_PASSWORD:?set VNC_PASSWORD in .env}
     ports:
-      - "${NOVNC_PORT:-6080}:6080"
+      # noVNC has no password: only the host-only network may reach it
+      - "${NOVNC_BIND:?set NOVNC_BIND in .env}:${NOVNC_PORT:-6080}:6080"
     volumes:
       # Pre-create (mkdir -p var/home) so it is owned by you, not by root.
       - type: bind

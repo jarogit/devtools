@@ -62,6 +62,11 @@ How it is wired:
   Claude Code looks for sockets there.
 - Both containers mount the same host dir `claude/var/chrome-bridge`. Both must run as 
   the same uid (`CHROME_UID`/`CHROME_GID` = the user running `claude`).
+- Both share the host's pid namespace (`--pid=host`, `pid: host`): the sockets are named
+  after the native host's pid, so Claude Code must see that process.
+- `claude()` mounts the Chrome profile `chrome/var/home/profile` read-only to
+  `~/.config/google-chrome`, where Claude Code looks for the extension; otherwise `/chrome`
+  keeps asking to install it.
 - Per-project settings live in `chrome/projects/<project>.yml` compose overrides:
   hostnames (`extra_hosts`, e.g. `host-gateway` for a reverse proxy published on the
   docker host), extra `networks`, and self-signed certs mounted into
@@ -74,7 +79,7 @@ How it is wired:
 # adds the bridge mount to claude(); restart running claude sessions afterwards
 claude/install.sh
 cd chrome
-# uid/gid, VNC_PASSWORD, COMPOSE_FILE (which projects)
+# uid/gid, NOVNC_BIND, COMPOSE_FILE (which projects)
 cp .env.dist .env && $EDITOR .env
 # Chrome profile; must exist and be owned by you
 mkdir -p var/home
@@ -82,7 +87,9 @@ docker compose up -d --build
 ```
 
 Open `http://<vm-ip>:6080/vnc.html?autoconnect=1&resize=scale` on the host (the
-VirtualBox host-only adapter IP, e.g. `192.168.56.x`). In that Chrome, once:
+VirtualBox host-only adapter IP, e.g. `192.168.56.x`). noVNC has no
+password, so `NOVNC_BIND` must be the host-only IP: only the host reaches it (whoever
+reaches the port controls the browser and its logins). In that Chrome, once:
 
 1. install the [Claude extension](https://claude.ai/chrome) and sign in with the
    **same claude.ai account and organization** as Claude Code (`/status` shows it);

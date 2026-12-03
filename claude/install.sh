@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 docker build -t claude-code "$SCRIPT_DIR"
 
 STATE_DIR="$SCRIPT_DIR/var"
+CHROME_PROFILE="$(cd "$SCRIPT_DIR/.." && pwd)/chrome/var/home/profile"
 mkdir -p "$STATE_DIR/claude" "$STATE_DIR/chrome-bridge"
 touch "$STATE_DIR/claude.json"
 # Claude Code refuses a bridge socket dir that is not 0700 and owned by the caller
@@ -63,8 +64,14 @@ claude() {
   _dgid="\$(getent group docker | cut -d: -f3)"
   # docker.sock is root:docker; a non-root user needs the docker gid to reach it.
   [ -n "\$_dgid" ] && _grp="--group-add \$_dgid"
+  # the CLI finds the Chrome extension in ~/.config/google-chrome: the chrome container's profile
+  local _chrome=""
+  [ -d "$CHROME_PROFILE" ] && _chrome="-v $CHROME_PROFILE:/home/claude/.config/google-chrome:ro"
+  # the bridge sockets are named after the native host's pid: both containers share the host pids
+  # "claude" explicitly: the node image entrypoint runs options like --chrome as node options
   docker run --rm -it --name claude-code \\
-    --user "\$_uid:\$_gid" \$_grp \\
+    --pid=host \\
+    --user "\$_uid:\$_gid" \$_grp \$_chrome \\
     -e HOME=/home/claude \\
     -e TZ=Europe/Prague \\
     -v "\$(pwd):/app" \\
@@ -75,7 +82,7 @@ claude() {
     -v /var/run/docker.sock:/var/run/docker.sock \\
     -v "$STATE_DIR/chrome-bridge:/tmp/claude-mcp-browser-bridge-node" \\
     -v "$STATE_DIR/chrome-bridge:/tmp/claude-mcp-browser-bridge-default" \\
-    claude-code "\$@"
+    claude-code claude "\$@"
 }
 EOF
 
