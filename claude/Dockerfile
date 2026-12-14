@@ -29,7 +29,9 @@ RUN curl -sSLo /etc/apt/keyrings/sury-php.gpg https://packages.sury.org/php/apt.
 
 RUN rm -rf /var/lib/apt/lists/*
 
-# Install Claude Code globally
+# Install Claude Code globally. install.sh passes a fresh value for this arg on
+# every build, so only this layer (and those below) is rebuilt to pull the latest.
+ARG CLAUDE_CODE_REFRESH=
 RUN npm install -g @anthropic-ai/claude-code
 
 # The CLI is installed into the (root-owned) global npm prefix and baked into the

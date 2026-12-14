@@ -45,7 +45,17 @@ any host user — reuses that same login.
 **Update Claude Code:**
 
 ```bash
-docker build --no-cache -t claude-code path/to/devtools/claude/
+path/to/devtools/claude/install.sh
+```
+
+It rebuilds the image with a fresh build arg, so only the Claude Code layer is
+reinstalled (latest version) and the apt/Docker/PHP layers stay cached.
+
+**Complete rebuild** (only to refresh those cached layers: OS security fixes, a new
+Docker CLI/Compose or PHP 8.5 release, a newer `node:22-slim`, or a broken cache):
+
+```bash
+docker build --pull --no-cache -t claude-code path/to/devtools/claude/
 ```
 
 ## Chrome for Claude in Chrome (`/chrome`)

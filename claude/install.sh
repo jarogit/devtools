@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-docker build -t claude-code "$SCRIPT_DIR"
+docker build --build-arg CLAUDE_CODE_REFRESH="$(date +%s)" -t claude-code "$SCRIPT_DIR"
 
 STATE_DIR="$SCRIPT_DIR/var"
 CHROME_PROFILE="$(cd "$SCRIPT_DIR/.." && pwd)/chrome/var/home/profile"
